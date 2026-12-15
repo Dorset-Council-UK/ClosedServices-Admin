@@ -2,6 +2,7 @@
 @using Microsoft.AspNetCore.Components.Sections
 @using Microsoft.Extensions.Options
 @inherits LayoutComponentBase
+@inject IOptions<ClosedServices_Admin_Shared.Options.ClosedServicesOptions> closedServicesOptions
 
 <GdsSkipLink Href="@GetSkipLinkHref()" />
 
@@ -68,6 +69,9 @@
     </div>
     <div class="govuk-footer__meta-item">
         <ul class="govuk-list govuk-!-margin-bottom-0">
+            <li>
+                Closed Services Admin @closedServicesOptions.Value.Version
+            </li>
             <li>
                 Designed and developed by <GdsLink class="govuk-footer__link" Href="https://github.com/Dorset-Council-UK/" title="Go to the Dorset Council GitHub repository">Dorset Council and other contributors</GdsLink>
             </li>
