@@ -8,6 +8,7 @@ namespace ClosedServices_Admin.Data.PublicStatus;
 public sealed class PublicStatusService(
     IDbContextFactory<ApplicationDbContext> contextFactory,
     IServiceStatusService statusService,
+    IServiceOperatingHoursService operatingHoursService,
     IClock clock) : IPublicStatusService
 {
     public async Task<PublicStatusResult> GetStatusAsync(PublicStatusFilter filter, CancellationToken cancellationToken = default)
@@ -69,17 +70,54 @@ public sealed class PublicStatusService(
             {
                 var overview = overviewById[service.Id];
                 var current = overview.CurrentStatus;
-                var currentClosure = current.IsOverride && current.EffectiveFrom.HasValue
-                    ? new PublicClosure(ToPublicStatus(current.ClosureState), current.EffectiveFrom.Value.ToDateTimeOffset(),
+
+                // An active override takes precedence. Otherwise, before today's opening,
+                // a closure starting exactly at opening can be shown early.
+                ServiceStatusUpdateSummary? preOpeningClosure = null;
+                if (!current.IsOverride)
+                {
+                    var operatingHours = operatingHoursService.Evaluate(overview.Service, now);
+                    if (operatingHours?.IsBeforeTodayOpening == true && operatingHours.TodayPeriod is { } todayPeriod)
+                    {
+                        // Updates with the same start are ordered newest first. Skip NoDisruption
+                        // before picking an update, so an older closure can still be selected.
+                        preOpeningClosure = overview.UpcomingStatuses.FirstOrDefault(update =>
+                            update.EffectiveFrom == todayPeriod.OpenInstant &&
+                            update.ClosureState != ClosureState.NoDisruption);
+                    }
+                }
+
+                // Keep the resolved status unless a closure is shown early. The default status
+                // has no closure details; those come from either the early closure or an active override.
+                PublicClosure? currentClosure = null;
+                var publicStatus = current.ClosureState;
+                if (preOpeningClosure is not null)
+                {
+                    publicStatus = preOpeningClosure.ClosureState;
+                    currentClosure = ToPublicClosure(preOpeningClosure);
+                }
+                else if (current.IsOverride && current.EffectiveFrom.HasValue)
+                {
+                    var reason = current.ClosureReason.HasValue
+                        ? reasons.GetValueOrDefault(current.ClosureReason.Value)
+                        : null;
+                    currentClosure = new PublicClosure(
+                        ToPublicStatus(current.ClosureState),
+                        current.EffectiveFrom.Value.ToDateTimeOffset(),
                         current.EffectiveTo?.ToDateTimeOffset(),
-                        current.ClosureReason.HasValue ? reasons.GetValueOrDefault(current.ClosureReason.Value) : null,
-                        current.Message)
-                    : null;
-                var upcoming = overview.UpcomingStatuses.Select(closure => new PublicClosure(
-                    ToPublicStatus(closure.ClosureState), closure.EffectiveFrom.ToDateTimeOffset(),
-                    closure.EffectiveTo?.ToDateTimeOffset(), closure.ClosureReason?.Name, closure.Message)).ToArray();
+                        reason,
+                        current.Message);
+                }
+
+                // Keep the remaining updates in their original order, but don't list a closure
+                // as upcoming if it is already shown as current.
+                var upcoming = overview.UpcomingStatuses
+                    .Where(update => preOpeningClosure is null || update.Id != preOpeningClosure.Id)
+                    .Select(ToPublicClosure)
+                    .ToArray();
+
                 return new PublicServiceStatus(service.Id, service.Name, service.ServiceType,
-                    ToPublicStatus(current.ClosureState), currentClosure, upcoming);
+                    ToPublicStatus(publicStatus), currentClosure, upcoming);
             }).ToArray();
 
         if (filter.ServiceId.HasValue && results.Length == 0)
@@ -88,6 +126,13 @@ public sealed class PublicStatusService(
         }
         return new PublicStatusResult(new PublicStatusSnapshot(now.ToDateTimeOffset(), results), null);
     }
+
+    private static PublicClosure ToPublicClosure(ServiceStatusUpdateSummary update) => new(
+        ToPublicStatus(update.ClosureState),
+        update.EffectiveFrom.ToDateTimeOffset(),
+        update.EffectiveTo?.ToDateTimeOffset(),
+        update.ClosureReason?.Name,
+        update.Message);
 
     private static string ToPublicStatus(ClosureState state) => state switch
     {

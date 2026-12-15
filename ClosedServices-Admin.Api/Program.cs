@@ -9,6 +9,7 @@ using System.Net;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi();
 builder.Services.AddPublicStatusQueries();
 builder.Services.AddPublicStatusRateLimiting(builder.Configuration);
 var section = builder.Configuration.GetSection(ClosedServicesOptions.SectionName);
@@ -68,6 +69,7 @@ if (section.GetValue<bool>("UseHttpsRedirection"))
 }
 app.UseRouting();
 app.UseRateLimiter();
+app.MapOpenApi();
 app.MapDefaultEndpoints();
 app.MapPublicStatusEndpoints();
 app.Run();

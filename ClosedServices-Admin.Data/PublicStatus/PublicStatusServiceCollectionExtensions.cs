@@ -11,6 +11,7 @@ public static class PublicStatusServiceCollectionExtensions
     {
         services.TryAddSingleton<IClock>(SystemClock.Instance);
         services.TryAddScoped<IServiceStatusService, ServiceStatusService>();
+        services.TryAddScoped<IServiceOperatingHoursService, ServiceOperatingHoursService>();
         services.AddScoped<IPublicStatusService, PublicStatusService>();
         return services;
     }

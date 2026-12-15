@@ -9,7 +9,7 @@ namespace ClosedServices_Admin.Tests;
 public class PublicStatusServiceTests
 {
     private static PublicStatusService CreateService(PublicTestContextFactory factory, PublicTestClock clock) => new(
-        factory, new ServiceStatusService(factory, NullLogger<ServiceStatusService>.Instance), clock);
+        factory, new ServiceStatusService(factory, NullLogger<ServiceStatusService>.Instance), new ServiceOperatingHoursService(), clock);
 
     [Fact]
     public async Task TypeQuery_FiltersInactiveAndOrdersServicesWithoutInferringOpeningHours()
@@ -74,6 +74,41 @@ public class PublicStatusServiceTests
         Assert.Null(status.CurrentClosure!.EffectiveTo);
         Assert.Empty(status.UpcomingClosures);
         Assert.Equal(2, clock.Calls);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(5, 59)]
+    public async Task ClosureStartingAtOpeningTime_IsCurrentBeforeOpening(int hour, int minute)
+    {
+        var factory = new PublicTestContextFactory();
+        await PublicStatusTestData.SeedAsync(factory);
+        var openTime = new LocalDateTime(2026, 7, 15, 8, 0)
+            .InZoneLeniently(DateTimeZoneProviders.Tzdb["Europe/London"]).ToInstant();
+        var laterClosureStart = new LocalDateTime(2026, 7, 15, 9, 0)
+            .InZoneLeniently(DateTimeZoneProviders.Tzdb["Europe/London"]).ToInstant();
+        await using (var context = factory.CreateDbContext())
+        {
+            context.ServiceStatusUpdates.AddRange(
+                PublicStatusTestData.Closure(PublicStatusTestData.OtherServiceId, ClosureState.Closed, openTime, null),
+                PublicStatusTestData.Closure(PublicStatusTestData.OtherServiceId, ClosureState.PartiallyClosed, laterClosureStart, null));
+            await context.SaveChangesAsync();
+        }
+
+        var clock = new PublicTestClock
+        {
+            Now = new LocalDateTime(2026, 7, 15, hour, minute)
+                .InZoneLeniently(DateTimeZoneProviders.Tzdb["Europe/London"]).ToInstant()
+        };
+        var result = await CreateService(factory, clock).GetStatusAsync(
+            new PublicStatusFilter(null, PublicStatusTestData.OtherServiceId));
+        var service = Assert.Single(result.Snapshot!.Services);
+
+        Assert.Equal("closed", service.Status);
+        Assert.Equal(openTime.ToDateTimeOffset(), service.CurrentClosure!.EffectiveFrom);
+        var upcoming = Assert.Single(service.UpcomingClosures);
+        Assert.Equal("partiallyClosed", upcoming.Status);
+        Assert.Equal(laterClosureStart.ToDateTimeOffset(), upcoming.EffectiveFrom);
     }
 
     [Fact]
