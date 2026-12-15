@@ -8,6 +8,7 @@ namespace ClosedServices_Admin.Data.PublicStatus;
 public sealed class PublicStatusService(
     IDbContextFactory<ApplicationDbContext> contextFactory,
     IServiceStatusService statusService,
+    IServiceOperatingHoursService operatingHoursService,
     IClock clock) : IPublicStatusService
 {
     public async Task<PublicStatusResult> GetStatusAsync(PublicStatusFilter filter, CancellationToken cancellationToken = default)
@@ -69,17 +70,28 @@ public sealed class PublicStatusService(
             {
                 var overview = overviewById[service.Id];
                 var current = overview.CurrentStatus;
-                var currentClosure = current.IsOverride && current.EffectiveFrom.HasValue
-                    ? new PublicClosure(ToPublicStatus(current.ClosureState), current.EffectiveFrom.Value.ToDateTimeOffset(),
-                        current.EffectiveTo?.ToDateTimeOffset(),
-                        current.ClosureReason.HasValue ? reasons.GetValueOrDefault(current.ClosureReason.Value) : null,
-                        current.Message)
+                var operatingHours = current.IsOverride ? null : operatingHoursService.Evaluate(overview.Service, now);
+                var preOpeningClosure = operatingHours?.IsBeforeTodayOpening == true
+                    && operatingHours.TodayPeriod is { } todayPeriod
+                    ? overview.UpcomingStatuses.FirstOrDefault(closure =>
+                        closure.EffectiveFrom == todayPeriod.OpenInstant && closure.ClosureState != ClosureState.NoDisruption)
                     : null;
-                var upcoming = overview.UpcomingStatuses.Select(closure => new PublicClosure(
-                    ToPublicStatus(closure.ClosureState), closure.EffectiveFrom.ToDateTimeOffset(),
-                    closure.EffectiveTo?.ToDateTimeOffset(), closure.ClosureReason?.Name, closure.Message)).ToArray();
+                var currentClosure = preOpeningClosure is not null
+                    ? new PublicClosure(ToPublicStatus(preOpeningClosure.ClosureState), preOpeningClosure.EffectiveFrom.ToDateTimeOffset(),
+                        preOpeningClosure.EffectiveTo?.ToDateTimeOffset(), preOpeningClosure.ClosureReason?.Name, preOpeningClosure.Message)
+                    : current.IsOverride && current.EffectiveFrom.HasValue
+                        ? new PublicClosure(ToPublicStatus(current.ClosureState), current.EffectiveFrom.Value.ToDateTimeOffset(),
+                            current.EffectiveTo?.ToDateTimeOffset(),
+                            current.ClosureReason.HasValue ? reasons.GetValueOrDefault(current.ClosureReason.Value) : null,
+                            current.Message)
+                        : null;
+                var upcoming = overview.UpcomingStatuses
+                    .Where(closure => preOpeningClosure is null || closure.Id != preOpeningClosure.Id)
+                    .Select(closure => new PublicClosure(ToPublicStatus(closure.ClosureState), closure.EffectiveFrom.ToDateTimeOffset(),
+                        closure.EffectiveTo?.ToDateTimeOffset(), closure.ClosureReason?.Name, closure.Message))
+                    .ToArray();
                 return new PublicServiceStatus(service.Id, service.Name, service.ServiceType,
-                    ToPublicStatus(current.ClosureState), currentClosure, upcoming);
+                    ToPublicStatus(preOpeningClosure?.ClosureState ?? current.ClosureState), currentClosure, upcoming);
             }).ToArray();
 
         if (filter.ServiceId.HasValue && results.Length == 0)

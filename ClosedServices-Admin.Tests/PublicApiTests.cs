@@ -147,4 +147,26 @@ public class PublicApiTests
         Assert.DoesNotContain("private failure", await response.Content.ReadAsStringAsync());
         Assert.True(response.Headers.CacheControl!.NoStore);
     }
+
+    [Fact]
+    public async Task OpenApiDocument_DescribesPublicStatusEndpoints()
+    {
+        await using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync("/openapi/v1.json");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType!.MediaType);
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var paths = document.RootElement.GetProperty("paths");
+        var collectionOperation = paths.GetProperty("/api/v1/services/status").GetProperty("get");
+        Assert.Equal("GetServiceStatuses", collectionOperation.GetProperty("operationId").GetString());
+        Assert.Contains(collectionOperation.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("name").GetString() == "ServiceType");
+        Assert.Contains(collectionOperation.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("name").GetString() == "ServiceID");
+        Assert.True(collectionOperation.GetProperty("responses").TryGetProperty("200", out _));
+        Assert.True(paths.GetProperty("/api/v1/services/{serviceId}/status").GetProperty("get")
+            .GetProperty("responses").TryGetProperty("200", out _));
+    }
 }

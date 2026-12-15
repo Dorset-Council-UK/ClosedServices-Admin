@@ -186,10 +186,10 @@ namespace ClosedServices_Admin.Components.Pages.Services
                 return FormModel.SelectedDuration switch
                 {
                     "today" when ShowTodayOption && OperatingHoursEvaluation.TodayPeriod is not null
-                        => (now, OperatingHoursEvaluation.TodayPeriod.CloseInstant),
+                        => (OperatingHoursEvaluation.TodayPeriod.OpenInstant, OperatingHoursEvaluation.TodayPeriod.CloseInstant),
                     "today-and-next"
-                        when ShowTodayAndNextOption && OperatingHoursEvaluation.NextOperatingPeriodAfterToday is not null
-                        => (now, OperatingHoursEvaluation.NextOperatingPeriodAfterToday.CloseInstant),
+                        when ShowTodayAndNextOption && OperatingHoursEvaluation.TodayPeriod is not null && OperatingHoursEvaluation.NextOperatingPeriodAfterToday is not null
+                        => (OperatingHoursEvaluation.TodayPeriod.OpenInstant, OperatingHoursEvaluation.NextOperatingPeriodAfterToday.CloseInstant),
                     "tomorrow"
                         when ShowTomorrowOption && OperatingHoursEvaluation.NextOperatingPeriodAfterToday is not null
                         => (OperatingHoursEvaluation.NextOperatingPeriodAfterToday.OpenInstant, OperatingHoursEvaluation.NextOperatingPeriodAfterToday.CloseInstant),
@@ -203,7 +203,7 @@ namespace ClosedServices_Admin.Components.Pages.Services
             }
 
             var start = AtTime(FormModel.StartDate.Value, FormModel.StartTime ?? TimeOnly.MinValue);
-            Instant? end = FormModel.EndDate is null ? null : AtTime(FormModel.EndDate.Value, FormModel.EndTime ?? TimeOnly.MaxValue);
+            Instant? end = FormModel.EndDate is null ? null : AtTime(FormModel.EndDate.Value, FormModel.EndTime ?? (OperatingHoursEvaluation?.TodayPeriod?.CloseTime.ToTimeOnly() ?? TimeOnly.MaxValue));
             if (end is not null && end <= start)
             {
                 return null;
