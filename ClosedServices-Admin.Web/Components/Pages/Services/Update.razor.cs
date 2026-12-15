@@ -202,8 +202,11 @@ namespace ClosedServices_Admin.Components.Pages.Services
                 return null;
             }
 
-            var start = AtTime(FormModel.StartDate.Value, FormModel.StartTime ?? TimeOnly.MinValue);
-            Instant? end = FormModel.EndDate is null ? null : AtTime(FormModel.EndDate.Value, FormModel.EndTime ?? (OperatingHoursEvaluation?.TodayPeriod?.CloseTime.ToTimeOnly() ?? TimeOnly.MaxValue));
+            var start = AtTime(FormModel.StartDate.Value, FormModel.StartTime ?? (OperatingHoursEvaluation?.TodayPeriod?.OpenTime.ToTimeOnly() ?? TimeOnly.MinValue));
+            var defaultEndTime = FormModel.EndDate is not null && FormModel.EndTime is null && Service is not null
+                 ? operatingHoursService.Evaluate(Service, AtTime(FormModel.EndDate.Value, TimeOnly.MinValue)).TodayPeriod?.CloseTime.ToTimeOnly()
+                 : null;
+            Instant? end = FormModel.EndDate is null ? null : AtTime(FormModel.EndDate.Value, FormModel.EndTime ?? defaultEndTime ?? TimeOnly.MaxValue);
             if (end is not null && end <= start)
             {
                 return null;
