@@ -1,5 +1,6 @@
 using ClosedServices_Admin.Components;
 using ClosedServices_Admin.Components.Pages.Services;
+using ClosedServices_Admin.Data;
 using ClosedServices_Admin.Data.PublicStatus;
 using ClosedServices_Admin.Data.Services;
 using ClosedServices_Admin.Embedding;
@@ -10,14 +11,14 @@ using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddClosedServicesAzureKeyVault();
 builder.AddServiceDefaults();
+builder.AddClosedServicesTelemetry();
 
 builder
     .AddClosedServicesNetworking()
     .AddClosedServicesOptions()
-    .AddClosedServicesAzureKeyVault()
-    .AddClosedServicesDatabase()
-    .AddClosedServicesTelemetry()
+    .AddClosedServicesDatabase(enableSensitiveDataLogging: builder.Environment.IsDevelopment())
     .AddAuthentication();
 
 // Add services to the container.

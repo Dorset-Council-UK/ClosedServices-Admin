@@ -39,6 +39,21 @@ To run Closed Services Admin with minimal modification, you will need:
 
 Closed Services Admin uses [Entity Framework Core](https://docs.microsoft.com/en-us/ef/core/). Postgres has been set up for this project, but with some modifications, any Entity Framework Core compatible provider should work. For a full list of providers, check the [Entity Framework docs](https://docs.microsoft.com/en-us/ef/core/providers/?tabs=dotnet-core-cli).
 
+## Deploying Web and API
+
+The Web and API projects are published independently with `dotnet publish`. Both use the shared startup code in ServiceDefaults in the published apps; the Aspire AppHost is not required.
+
+For Azure DevOps JSON substitution, target each app's published `appsettings.json`. Set these variables to use the same vault from both apps:
+
+- `ClosedServices.KeyVault.Name`
+- `ClosedServices.KeyVault.AzureAd.DirectoryId`
+- `ClosedServices.KeyVault.AzureAd.ApplicationId`
+- `ClosedServices.KeyVault.AzureAd.CertificateThumbprint`
+
+Each app's Entra identity needs permission to list and read secrets in that vault. On each host, install the configured certificate in `LocalMachine\My` and grant the app's process identity access to its private key. A blank vault name skips the vault provider. Use the same vault only if both apps are allowed to read its secrets; the configuration provider loads all enabled secrets it can access.
+
+For Application Insights, either substitute `ClosedServices.ApplicationInsights.ConnectionString` in the published settings or put the value in the shared vault as `ClosedServices--ApplicationInsights--ConnectionString`. The vault provider is added after the default configuration providers, so its values override matching JSON keys. If the effective connection string is blank, Azure Monitor export is disabled; the existing OTLP export is unaffected.
+
 ## Contributing
 
 Please see our guide on [contributing](CONTRIBUTING.md) if you're interested in getting involved.
