@@ -35,10 +35,11 @@ public class SharedStartupExtensionsTests
     [Fact]
     public async Task AddClosedServicesDatabase_BindsOptionsAndRegistersContextFactory()
     {
+        const string connectionString = "Host=localhost;Database=closedservices";
         var builder = WebApplication.CreateBuilder();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:ClosedServices"] = "Host=localhost;Database=closedservices",
+            [$"ConnectionStrings:{ClosedServicesOptions.ConnectionStringName}"] = connectionString,
             ["ClosedServices:Database:Schema"] = "test_schema"
         });
 
@@ -46,6 +47,8 @@ public class SharedStartupExtensionsTests
 
         await using var app = builder.Build();
         Assert.Equal("test_schema", app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.Schema);
-        Assert.NotNull(app.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>());
+        var factory = app.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
+        await using var context = await factory.CreateDbContextAsync();
+        Assert.Equal(connectionString, context.Database.GetConnectionString());
     }
 }
