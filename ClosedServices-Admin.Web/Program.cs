@@ -10,14 +10,14 @@ using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddClosedServicesAzureKeyVault();
 builder.AddServiceDefaults();
+builder.AddClosedServicesTelemetry();
 
 builder
     .AddClosedServicesNetworking()
     .AddClosedServicesOptions()
-    .AddClosedServicesAzureKeyVault()
     .AddClosedServicesDatabase()
-    .AddClosedServicesTelemetry()
     .AddAuthentication();
 
 // Add services to the container.

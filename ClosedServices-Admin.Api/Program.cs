@@ -7,7 +7,9 @@ using Microsoft.EntityFrameworkCore;
 using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddClosedServicesAzureKeyVault();
 builder.AddServiceDefaults();
+builder.AddClosedServicesTelemetry();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddPublicStatusQueries();

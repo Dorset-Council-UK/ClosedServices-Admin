@@ -1,12 +1,9 @@
-﻿using Azure.Identity;
-using Azure.Monitor.OpenTelemetry.AspNetCore;
-using ClosedServices_Admin.Data;
+﻿using ClosedServices_Admin.Data;
 using ClosedServices_Admin.Data.Enums;
 using ClosedServices_Admin_Shared.Options;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
-using System.Security.Cryptography.X509Certificates;
 using Npgsql;
 
 #pragma warning disable IDE0130 // Namespace does not match folder structure
@@ -77,62 +74,6 @@ internal static class WebApplicationBuilderExtension
         {
             options.PathBase = ClosedServicesOptions.NormalisePathBase(options.PathBase);
         });
-
-        return builder;
-    }
-
-    /// <summary>
-    /// Add Application Insights telemetry if a connection string is provided
-    /// </summary>
-    internal static WebApplicationBuilder AddClosedServicesTelemetry(this WebApplicationBuilder builder)
-    {
-        var section = builder.Configuration
-            .GetSection(ClosedServicesOptions.SectionName)
-            .GetSection(ApplicationInsightsOptions.SectionName);
-
-        var applicationInsightsOptions = section.Get<ApplicationInsightsOptions>();
-
-        if (string.IsNullOrWhiteSpace(applicationInsightsOptions?.ConnectionString))
-        {
-            return builder;
-        }
-
-        builder.Services
-            .AddOpenTelemetry()
-            .UseAzureMonitor(options => {
-                options.ConnectionString = applicationInsightsOptions.ConnectionString;
-            });
-
-        return builder;
-    }
-
-    /// <summary>
-    /// Set up Azure Key Vault if a KeyVault name is provided in the configuration
-    /// </summary>
-    internal static WebApplicationBuilder AddClosedServicesAzureKeyVault(this WebApplicationBuilder builder)
-    {
-        var section = builder.Configuration
-            .GetSection(ClosedServicesOptions.SectionName)
-            .GetSection(KeyVaultOptions.SectionName);
-
-        var keyVaultOptions = section.Get<KeyVaultOptions>();
-
-        if (string.IsNullOrWhiteSpace(keyVaultOptions?.Name))
-        {
-            return builder;
-        }
-
-        using var x509Store = new X509Store(StoreLocation.LocalMachine);
-        x509Store.Open(OpenFlags.ReadOnly);
-
-        var x509Certificate = x509Store.Certificates
-            .Find(X509FindType.FindByThumbprint, keyVaultOptions.AzureAd.CertificateThumbprint, validOnly: false)
-            .OfType<X509Certificate2>()
-            .Single();
-
-        builder.Configuration.AddAzureKeyVault(
-            new Uri($"https://{keyVaultOptions.Name}.vault.azure.net/"),
-            new ClientCertificateCredential(keyVaultOptions.AzureAd.DirectoryId, keyVaultOptions.AzureAd.ApplicationId, x509Certificate));
 
         return builder;
     }
