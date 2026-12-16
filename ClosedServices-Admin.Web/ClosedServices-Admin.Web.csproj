@@ -11,10 +11,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="17.0.1" />
     <PackageReference Include="Blazilla" Version="3.0.1" />
     <PackageReference Include="Dorset-Council-UK.GdsBlazorComponents" Version="4.3.0" />
-    <PackageReference Include="EFCore.NamingConventions" Version="11.0.0" />
     <PackageReference Include="FluentValidation" Version="12.2.0" />
     <PackageReference Include="Humanizer" Version="3.0.10" />
     <PackageReference Include="Meziantou.Analyzer" Version="3.0.350">
@@ -30,8 +28,6 @@
     <PackageReference Include="Microsoft.Identity.Web" Version="4.18.0" />
     <PackageReference Include="Microsoft.Identity.Web.UI" Version="4.18.0" />
     <PackageReference Include="NetTopologySuite" Version="2.6.0" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite" Version="11.0.0" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL.NodaTime" Version="11.0.0" />
   </ItemGroup>
 
   <ItemGroup>

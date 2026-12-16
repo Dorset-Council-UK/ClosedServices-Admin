@@ -1,5 +1,6 @@
 using ClosedServices_Admin.Components;
 using ClosedServices_Admin.Components.Pages.Services;
+using ClosedServices_Admin.Data;
 using ClosedServices_Admin.Data.PublicStatus;
 using ClosedServices_Admin.Data.Services;
 using ClosedServices_Admin.Embedding;
@@ -17,7 +18,7 @@ builder.AddClosedServicesTelemetry();
 builder
     .AddClosedServicesNetworking()
     .AddClosedServicesOptions()
-    .AddClosedServicesDatabase()
+    .AddClosedServicesDatabase(enableSensitiveDataLogging: builder.Environment.IsDevelopment())
     .AddAuthentication();
 
 // Add services to the container.

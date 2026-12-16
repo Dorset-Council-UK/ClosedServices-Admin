@@ -1,10 +1,4 @@
-﻿using ClosedServices_Admin.Data;
-using ClosedServices_Admin.Data.Enums;
-using ClosedServices_Admin_Shared.Options;
-using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.EntityFrameworkCore;
-using System.Net;
-using Npgsql;
+﻿using ClosedServices_Admin_Shared.Options;
 
 #pragma warning disable IDE0130 // Namespace does not match folder structure
 namespace Microsoft.AspNetCore.Builder;
@@ -12,40 +6,6 @@ namespace Microsoft.AspNetCore.Builder;
 
 internal static class WebApplicationBuilderExtension
 {
-    /// <summary>
-    /// Add resilience to the HttpClient
-    /// </summary>
-    internal static WebApplicationBuilder AddClosedServicesNetworking(this WebApplicationBuilder builder)
-    {
-        //add optional forwarded headers middleware handler
-        var section = builder.Configuration
-            .GetSection(ClosedServicesOptions.SectionName)
-            .GetSection(NetworkingOptions.SectionName);
-        var networkingOptions = section.Get<NetworkingOptions>();
-
-        if(networkingOptions is not null && networkingOptions.UseForwardedHeadersMiddleware)
-        {
-            builder.Services.Configure<ForwardedHeadersOptions>(options =>
-            {
-                options.ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedFor;
-
-                if (networkingOptions.KnownProxies is not null)
-                {
-                    foreach (var proxy in networkingOptions.KnownProxies)
-                    {
-                        if (IPAddress.TryParse(proxy, out var ipAddress))
-                        {
-                            options.KnownProxies.Add(ipAddress);
-                        }
-                    }
-                }
-            });
-        }
-        
-
-        return builder;
-    }
-
     /// <summary>
     /// Add all the Closed Services options
     /// </summary>
@@ -56,15 +16,13 @@ internal static class WebApplicationBuilderExtension
         var sectionKeyVault = sectionClosedServices.GetSection(KeyVaultOptions.SectionName);
         var sectionTheme = sectionClosedServices.GetSection(ThemeOptions.SectionName);
         var sectionNetworking = sectionClosedServices.GetSection(NetworkingOptions.SectionName);
-        var sectionDatabase = sectionClosedServices.GetSection(DatabaseOptions.SectionName);
 
         builder.Services
             .Configure<ClosedServicesOptions>(sectionClosedServices)
             .Configure<ApplicationInsightsOptions>(sectionApplicationInsights)
             .Configure<KeyVaultOptions>(sectionKeyVault)
             .Configure<ThemeOptions>(sectionTheme)
-            .Configure<NetworkingOptions>(sectionNetworking)
-            .Configure<DatabaseOptions>(sectionDatabase);
+            .Configure<NetworkingOptions>(sectionNetworking);
 
         // Normalise PathBase once, centrally, so every consumer (UsePathBase, cookie paths,
         // redirect URIs, the <base href> tag, etc.) sees the same convention: "" for root,
@@ -74,36 +32,6 @@ internal static class WebApplicationBuilderExtension
         {
             options.PathBase = ClosedServicesOptions.NormalisePathBase(options.PathBase);
         });
-
-        return builder;
-    }
-
-    /// <summary>
-    /// Add the Closed Services database
-    /// </summary>
-    internal static WebApplicationBuilder AddClosedServicesDatabase(this WebApplicationBuilder builder)
-    {
-        var connectionString = builder.Configuration.GetConnectionString(ClosedServicesOptions.ConnectionStringName);
-
-        var databaseOptions = builder.Configuration
-            .GetSection(ClosedServicesOptions.SectionName)
-            .GetSection(DatabaseOptions.SectionName)
-            .Get<DatabaseOptions>();
-
-        builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
-        {
-            options.UseNpgsql(connectionString, x =>
-            {
-                x.MigrationsHistoryTable("__EFMigrationsHistory", databaseOptions?.Schema);
-                x.UseNodaTime();
-                x.UseNetTopologySuite();
-                x.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
-            })
-            .UseSnakeCaseNamingConvention();
-
-            options.EnableSensitiveDataLogging(builder.Environment.IsDevelopment());
-        });
-        builder.EnrichNpgsqlDbContext<ApplicationDbContext>();
 
         return builder;
     }
